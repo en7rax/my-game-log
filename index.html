@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0f17" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/686/686589.png" />
+  <title>My Game Log — Personal Completion Tracker</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Space Grotesk', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              950: '#0b0f17',
+              900: '#141b26',
+              850: '#192231',
+              800: '#1f2a3c',
+              700: '#2a374f',
+            },
+            accent: {
+              emerald: '#10b981',
+              violet: '#8b5cf6',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Inter & Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0b0f17; }
+    ::-webkit-scrollbar-thumb { background: #2a374f; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4b6b; }
+
+    .poster-card {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .poster-card:hover { transform: translateY(-4px); }
+
+    .favorite-card {
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35), 0 8px 24px -6px rgba(245, 158, 11, 0.22);
+    }
+    .favorite-card:hover {
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.65), 0 12px 30px -6px rgba(245, 158, 11, 0.36);
+    }
+
+    /* Subtle diagonal glossy sheen on poster hover */
+    .poster-sheen::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        115deg,
+        transparent 30%,
+        rgba(255, 255, 255, 0.14) 48%,
+        transparent 62%
+      );
+      transform: translateX(-120%);
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .poster-card:hover .poster-sheen::after {
+      transform: translateX(120%);
+    }
+
+    /* Soft gold shimmer for favorited card border */
+    @keyframes goldShimmer {
+      0%, 100% { border-color: rgba(251, 191, 36, 0.7); }
+      50% { border-color: rgba(253, 224, 71, 0.98); }
+    }
+    .favorite-card {
+      animation: goldShimmer 4s ease-in-out infinite;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate { animation: modalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-animate { animation: toastIn 0.25s ease-out forwards; }
+
+    .hero-backdrop {
+      background:
+        radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(139, 92, 246, 0.18), transparent),
+        radial-gradient(ellipse 60% 40% at 85% 0%, rgba(16, 185, 129, 0.14), transparent),
+        #0b0f17;
+      background-size: 24px 24px, 100% 100%, 100% 100%, 100% 100%;
+    }
+
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+      cursor: pointer;
+    }
+
+    /* New Year 2027 Banner & Fireworks */
+    @keyframes nyShimmer {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .ny-badge {
+      background: linear-gradient(90deg, #fbbf24, #34d399, #a78bfa, #fbbf24);
+      background-size: 300% 100%;
+      animation: nyShimmer 4s ease infinite;
+    }
+    @keyframes nyBannerIn {
+      from { opacity: 0; transform: translateY(-14px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .ny-banner-animate {
+      animation: nyBannerIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-surface-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- New Year 2027 Fireworks Canvas -->
+  <canvas id="nyFireworksCanvas" class="fixed inset-0 z-50 pointer-events-none hidden"></canvas>
+
+  <!-- New Year 2027 Celebration Toast Banner -->
+  <div id="nyBanner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-lg ny-banner-animate">
+    <div class="rounded-2xl bg-surface-900/95 border border-amber-400/60 shadow-2xl shadow-amber-500/20 backdrop-blur-xl px-5 py-4 flex items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🎆</span>
+          <h2 class="font-display text-sm sm:text-base font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-emerald-300 to-violet-300">
+            Happy New Year 2027!
+          </h2>
+        </div>
+        <p class="text-[11px] sm:text-xs text-slate-300 mt-1 leading-snug">
+          Celebrating <span id="nyTotalGames" class="font-bold text-white">67</span> completed games &amp; counting — welcome to another year of gaming!
+        </p>
+      </div>
+      <button
+        id="btnCloseNyBanner"
+        type="button"
+        class="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800 transition"
+        aria-label="Dismiss New Year banner"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Hidden file input for JSON Import -->
+  <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-surface-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-1 shrink-0" aria-hidden="true">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-violet-400 shadow-[0_0_8px_rgba(167,139,250,0.7)]"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.7)]"></span>
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-2">
+            <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-white leading-none">
+              My Game Log
+            </h1>
+            <span class="ny-badge px-2 py-0.5 rounded-full text-[10px] font-display font-bold text-slate-950 shadow-md shadow-amber-500/25 tracking-wide">
+              2027
+            </span>
+            <span id="syncBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-900 border border-slate-700/80 text-slate-400" title="Cloud sync status">
+              <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span id="syncText">Connecting...</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block mt-0.5">
+            Personal Completion Diary &amp; Tracker
+          </p>
+        </div>
+      </div>
+
+      <!-- Primary Header Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Log Game Button -->
+        <button
+          id="btnAddGame"
+          type="button"
+          class="px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition flex items-center gap-1.5 active:scale-95"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Log Game</span>
+        </button>
+
+        <!-- Replay New Year 2027 Fireworks Button -->
+        <button
+          id="btnReplayFireworks"
+          type="button"
+          class="p-2 rounded-lg bg-surface-900 hover:bg-surface-800 text-amber-300 hover:text-amber-200 border border-amber-500/30 hover:border-amber-400/60 transition"
+          aria-label="Replay New Year 2027 Fireworks"
+          title="Replay 2027 Fireworks"
+        >
+          <span class="text-sm leading-none block">🎆</span>
+        </button>
+
+        <!-- Unified Three-Dot Backup Menu (Desktop & Mobile) -->
+        <div class="relative">
+          <button
+            id="btnBackupMenu"
+            type="button"
+            class="p-2 rounded-lg bg-surface-900 hover:bg-surface-800 text-slate-300 hover:text-white border border-slate-700/70 transition"
+            aria-label="Import and export options"
+            title="Import / Export"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+          </button>
+          <div id="backupMenuDropdown" class="hidden absolute right-0 mt-2 w-44 rounded-xl bg-surface-900 border border-slate-700 shadow-2xl py-1.5 z-40">
+            <button id="btnImportJson" type="button" class="w-full text-left px-3.5 py-2 text-xs text-slate-200 hover:bg-surface-800 flex items-center gap-2 transition">
+              <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Import JSON
+            </button>
+            <button id="btnExportJson" type="button" class="w-full text-left px-3.5 py-2 text-xs text-slate-200 hover:bg-surface-800 flex items-center gap-2 transition">
+              <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Export JSON
+            </button>
+            <button id="btnExportCsv" type="button" class="w-full text-left px-3.5 py-2 text-xs text-slate-200 hover:bg-surface-800 flex items-center gap-2 transition">
+              <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+              Export CSV
+            </button>
+            <div class="my-1 border-t border-slate-800"></div>
+            <button id="btnAdminAuth" type="button" class="w-full text-left px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-surface-800 flex items-center gap-2 transition">
+              <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span id="btnAdminAuthText">Sign In (Admin)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="hero-backdrop">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+            <!-- Top Dashboard: 2-Column Split on PC (Left: Currently Playing + collapsible Up Next | Right: Total Games & Favorites stacked) -->
+      <section aria-label="Now playing and library statistics" class="space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+          <!-- LEFT HALF: Currently Playing + Collapsible Up Next Toggle -->
+          <div class="rounded-2xl bg-surface-900/95 border border-slate-800/90 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse"></span>
+                  <span class="text-[11px] uppercase tracking-wider text-emerald-300 font-semibold">Currently Playing</span>
+                </div>
+                <button
+                  id="btnClearNowPlaying"
+                  type="button"
+                  class="hidden text-[11px] text-slate-400 hover:text-rose-400 transition"
+                  title="Clear currently playing"
+                >
+                  Clear
+                </button>
+              </div>
+              <div id="nowPlayingSlot"></div>
+            </div>
+
+            <!-- Toggle Button for Up Next (Hidden by default) -->
+            <button
+              id="btnToggleUpNext"
+              type="button"
+              aria-expanded="false"
+              class="w-full px-3.5 py-2 rounded-xl bg-surface-950/90 hover:bg-surface-850 border border-slate-800 hover:border-violet-500/50 text-xs font-semibold text-violet-300 flex items-center justify-between transition"
+            >
+              <span class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                <span>Up Next (5)</span>
+                <span id="upNextCountBadge" class="px-1.5 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-[10px] text-violet-200 font-bold">0/5</span>
+              </span>
+              <svg id="upNextChevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+
+          <!-- RIGHT HALF: Total Games & Favorites Stacked Vertically -->
+          <div class="flex flex-col gap-4 justify-between">
+            <div class="flex-1 rounded-2xl bg-surface-900/95 border border-slate-800/90 p-4 flex flex-col justify-between">
+              <span class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Total Games</span>
+              <div class="mt-2 flex items-baseline gap-1.5">
+                <span id="statTotalGames" class="font-display text-2xl sm:text-3xl font-bold text-white">0</span>
+                <span class="text-xs text-emerald-400 font-medium">logged</span>
+              </div>
+              <span id="statRangeLabel" class="text-[11px] text-slate-500 mt-1 truncate">2024 → 2026</span>
+            </div>
+
+            <div class="flex-1 rounded-2xl bg-surface-900/95 border border-slate-800/90 p-4 flex flex-col justify-between">
+              <span class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Favorites</span>
+              <div class="mt-2 flex items-baseline gap-1.5">
+                <span id="statFavCount" class="font-display text-2xl sm:text-3xl font-bold text-white">0</span>
+                <span class="text-xs text-rose-400">♥</span>
+              </div>
+              <span class="text-[11px] text-slate-500 mt-1 truncate">Click heart to pin</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Up Next Panel (Hidden until clicked) -->
+        <div id="upNextPanel" class="hidden rounded-2xl bg-surface-900/95 border border-violet-500/30 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] uppercase tracking-wider text-violet-300 font-semibold">Up Next (5 Games)</span>
+            <span class="text-[11px] text-slate-500">Click any slot to edit • Mark done to log</span>
+          </div>
+          <div id="upNextGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3"></div>
+        </div>
+
+        <!-- Year Breakdown + Filters/Search/Sort: 2-Half Split on PC, Stacked on Mobile -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+          <!-- Year Breakdown Mini Bar Chart -->
+          <div class="rounded-2xl bg-surface-900/95 border border-slate-800/90 p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Year-by-Year Breakdown</span>
+              <span class="text-[11px] text-slate-500">Click a year to filter</span>
+            </div>
+            <div id="yearBreakdownContainer" class="flex flex-wrap items-end gap-2.5 min-h-[54px]"></div>
+          </div>
+
+          <!-- Filters, Search & View Controls -->
+          <div aria-label="Filter and sort controls" class="rounded-2xl bg-surface-900/85 border border-slate-800/90 p-3 sm:p-4 space-y-3 flex flex-col justify-center">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Search games by title, platform, or year..."
+              class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-surface-950 border border-slate-800 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500/70 focus:ring-1 focus:ring-emerald-500/40 transition"
+            />
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="flex p-1 rounded-xl bg-surface-950 border border-slate-800" role="group" aria-label="View mode">
+              <button
+                id="btnViewGrid"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-surface-800 text-white"
+                title="Poster grid view"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                <span>Grid</span>
+              </button>
+              <button
+                id="btnViewList"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 text-slate-400 hover:text-white"
+                title="Diary table view"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                <span>Diary</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <select id="filterYear" class="px-3 py-2 text-xs sm:text-sm rounded-xl bg-surface-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-emerald-500/70 transition">
+            <option value="ALL">All Years</option>
+          </select>
+
+          <select id="filterStatus" class="px-3 py-2 text-xs sm:text-sm rounded-xl bg-surface-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-emerald-500/70 transition">
+            <option value="ALL">All Games</option>
+            <option value="FAVORITES">Favorites Only</option>
+          </select>
+
+          <select id="sortSelect" class="px-3 py-2 text-xs sm:text-sm rounded-xl bg-surface-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-violet-500/70 transition">
+            <option value="chrono-asc">Chronological (#1 → #N)</option>
+            <option value="chrono-desc">Reverse (#N → #1)</option>
+            <option value="title-asc">Title A–Z</option>
+          </select>
+        </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Franchise Chips -->
+      <div id="franchiseChips" class="flex flex-wrap items-center gap-1.5 px-1"></div>
+
+      <!-- Active Results Summary -->
+      <div class="flex items-center justify-between px-1">
+        <div id="resultsSummary" class="text-xs sm:text-sm text-slate-400">
+          Showing 0 games
+        </div>
+        <button id="btnResetFilters" type="button" class="hidden text-xs text-emerald-400 hover:text-emerald-300 font-medium transition">
+          Reset filters
+        </button>
+      </div>
+
+      <!-- Games Display Area -->
+      <section id="gamesContainer" class="min-h-[300px] pb-12"></section>
+    </div>
+  </main>
+
+  <!-- Add / Edit Game Modal -->
+  <div id="gameModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="modal-animate w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-900 border border-slate-700/80 shadow-2xl">
+      <div class="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-surface-900/95 backdrop-blur-sm">
+        <div>
+          <h2 id="modalTitle" class="font-display text-lg font-bold text-white">Log a Completed Game</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Track your completed games, favorites, platform, and cover art.</p>
+        </div>
+        <button id="btnCloseModal" type="button" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800 transition" aria-label="Close modal">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="gameForm" class="p-5 space-y-4">
+        <input type="hidden" id="fieldId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-2">
+            <label for="fieldTitle" class="block text-xs font-medium text-slate-300 mb-1.5">Game Title <span class="text-rose-400">*</span></label>
+            <input id="fieldTitle" type="text" required placeholder="e.g., The Witcher 3: Wild Hunt" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface-950 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition" />
+          </div>
+          <div>
+            <label for="fieldYear" class="block text-xs font-medium text-slate-300 mb-1.5">Year <span class="text-rose-400">*</span></label>
+            <input id="fieldYear" type="number" min="1980" max="2100" required class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface-950 border border-slate-700/80 text-white focus:outline-none focus:border-emerald-500 transition" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="fieldPlatform" class="block text-xs font-medium text-slate-300 mb-1.5">Platform</label>
+            <select id="fieldPlatform" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface-950 border border-slate-700/80 text-white focus:outline-none focus:border-emerald-500 transition">
+              <option value="">Unspecified</option>
+              <option value="PC">PC</option>
+              <option value="PS5">PS5</option>
+              <option value="PS4">PS4</option>
+              <option value="Xbox Series X|S">Xbox Series X|S</option>
+              <option value="Nintendo Switch">Nintendo Switch</option>
+              <option value="Steam Deck">Steam Deck</option>
+              <option value="Mobile">Mobile</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="fieldDate" class="block text-xs font-medium text-slate-300 mb-1.5">Exact Date <span class="text-slate-500 font-normal">(optional)</span></label>
+            <input id="fieldDate" type="date" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface-950 border border-slate-700/80 text-white focus:outline-none focus:border-emerald-500 transition" />
+          </div>
+        </div>
+
+        <!-- Favorite -->
+        <div class="rounded-xl bg-surface-950/75 border border-slate-800 p-4 flex items-center justify-between gap-4">
+          <div>
+            <span class="block text-xs font-medium text-slate-300">Favorite</span>
+            <span class="block text-[11px] text-slate-500 mt-0.5">Pin this game to your Favorites filter.</span>
+          </div>
+
+          <button
+            id="btnToggleModalFav"
+            type="button"
+            class="px-3.5 py-2 rounded-xl border border-slate-700 bg-surface-900 text-slate-300 hover:border-rose-500/50 transition flex items-center gap-2 text-xs font-semibold"
+          >
+            <svg id="modalFavIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            <span id="modalFavText">Add to Favorites</span>
+            <input type="hidden" id="fieldFavorite" value="false" />
+          </button>
+        </div>
+
+        <!-- Cover Image URL + Live 2:3 Preview -->
+        <div class="flex items-start gap-3">
+          <div class="flex-1 min-w-0">
+            <label for="fieldCoverUrl" class="block text-xs font-medium text-slate-300 mb-1.5">
+              Custom Cover Image URL <span class="text-slate-500 font-normal">(optional — 2:3 vertical)</span>
+            </label>
+            <input id="fieldCoverUrl" type="url" placeholder="https://example.com/game-cover.jpg" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface-950 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition" />
+            <p id="gameCoverHint" class="text-[10px] text-slate-500 mt-1">Paste a direct image link to preview it live.</p>
+          </div>
+          <div id="gameCoverPreviewWrap" class="w-14 shrink-0 aspect-[2/3] rounded-lg overflow-hidden border border-slate-700/80 bg-surface-950 flex items-center justify-center text-[9px] text-slate-500 text-center">
+            <img id="gameCoverPreviewImg" src="" alt="" class="hidden w-full h-full object-cover" />
+            <span id="gameCoverPreviewEmpty">2:3</span>
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-between gap-3 border-t border-slate-800">
+          <button
+            id="btnDeleteFromModal"
+            type="button"
+            class="hidden px-3.5 py-2 text-xs font-semibold rounded-xl text-rose-400 hover:bg-rose-500/15 border border-rose-500/30 transition"
+          >
+            Delete Game
+          </button>
+          <div class="flex items-center gap-2.5 ml-auto">
+            <button id="btnCancelModal" type="button" class="px-4 py-2 text-xs sm:text-sm font-medium rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 transition">Cancel</button>
+            <button type="submit" class="px-5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition">Save Game</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- In-App Confirmation Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="modal-animate w-full max-w-sm rounded-2xl bg-surface-900 border border-slate-700 p-5 shadow-2xl space-y-4">
+      <h3 id="confirmTitle" class="font-display text-base font-bold text-white">Are you sure?</h3>
+      <p id="confirmMessage" class="text-sm text-slate-400 leading-relaxed"></p>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button id="btnConfirmCancel" type="button" class="px-4 py-2 text-xs font-medium rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 transition">Cancel</button>
+        <button id="btnConfirmAction" type="button" class="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-500 hover:bg-rose-400 text-white transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- Queue Slot Edit Modal (Currently Playing / Up Next) -->
+  <div id="queueModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="modal-animate w-full max-w-md rounded-2xl bg-surface-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-surface-900/95">
+        <div>
+          <h2 id="queueModalTitle" class="font-display text-base font-bold text-white">Edit Slot</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Add a game title and optional vertical cover URL.</p>
+        </div>
+        <button id="btnCloseQueueModal" type="button" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800 transition" aria-label="Close modal">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="queueForm" class="p-5 space-y-4">
+        <input type="hidden" id="queueSlotType" />
+        <input type="hidden" id="queueSlotIndex" />
+
+        <div>
+          <label for="queueFieldTitle" class="block text-xs font-medium text-slate-300 mb-1.5">Game Title <span class="text-rose-400">*</span></label>
+          <input id="queueFieldTitle" type="text" required placeholder="e.g., Grand Theft Auto VI" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface-950 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition" />
+        </div>
+
+        <div>
+          <label for="queueFieldPlatform" class="block text-xs font-medium text-slate-300 mb-1.5">Platform</label>
+          <select id="queueFieldPlatform" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface-950 border border-slate-700/80 text-white focus:outline-none focus:border-emerald-500 transition">
+            <option value="PC">PC</option>
+            <option value="PS5">PS5</option>
+            <option value="PS4">PS4</option>
+            <option value="Xbox Series X|S">Xbox Series X|S</option>
+            <option value="Nintendo Switch">Nintendo Switch</option>
+            <option value="Steam Deck">Steam Deck</option>
+            <option value="Mobile">Mobile</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div id="queueStartedDateWrap">
+          <label for="queueFieldStarted" class="block text-xs font-medium text-slate-300 mb-1.5">Started On <span class="text-slate-500 font-normal">(optional)</span></label>
+          <input id="queueFieldStarted" type="date" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface-950 border border-slate-700/80 text-white focus:outline-none focus:border-emerald-500 transition" />
+        </div>
+
+        <div class="flex items-start gap-3">
+          <div class="flex-1 min-w-0">
+            <label for="queueFieldCoverUrl" class="block text-xs font-medium text-slate-300 mb-1.5">Cover Image URL <span class="text-slate-500 font-normal">(optional — 2:3 vertical)</span></label>
+            <input id="queueFieldCoverUrl" type="url" placeholder="https://example.com/cover.jpg" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface-950 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition" />
+            <p id="queueCoverHint" class="text-[10px] text-slate-500 mt-1">Paste a direct link to preview.</p>
+          </div>
+          <div class="w-12 shrink-0 aspect-[2/3] rounded-lg overflow-hidden border border-slate-700/80 bg-surface-950 flex items-center justify-center text-[9px] text-slate-500">
+            <img id="queueCoverPreviewImg" src="" alt="" class="hidden w-full h-full object-cover" />
+            <span id="queueCoverPreviewEmpty">2:3</span>
+          </div>
+        </div>
+
+        <div class="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800">
+          <div class="flex items-center gap-2">
+            <button id="btnQueueRemove" type="button" class="hidden px-3 py-2 text-xs font-semibold rounded-xl text-rose-400 hover:bg-rose-500/15 border border-rose-500/30 transition">Remove</button>
+            <button id="btnQueuePromote" type="button" class="hidden px-3 py-2 text-xs font-semibold rounded-xl text-violet-300 hover:bg-violet-500/15 border border-violet-500/30 transition">Play Now</button>
+            <button id="btnQueueComplete" type="button" class="hidden px-3 py-2 text-xs font-semibold rounded-xl text-emerald-300 hover:bg-emerald-500/15 border border-emerald-500/30 transition">Mark Completed</button>
+          </div>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="btnCancelQueueModal" type="button" class="px-3.5 py-2 text-xs font-medium rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 transition">Cancel</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">Save Slot</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Floating Scroll-to-Top Pill -->
+  <button
+    id="btnScrollTop"
+    type="button"
+    aria-label="Scroll to top"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-full bg-surface-900/90 hover:bg-surface-800 border border-slate-700/80 text-slate-200 hover:text-emerald-300 text-xs font-semibold shadow-2xl backdrop-blur-md flex items-center gap-1.5 opacity-0 pointer-events-none translate-y-3 transition-all duration-200"
+  >
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+    <span>Top</span>
+  </button>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCPeJQIgROYy6hrQOjgWKN3n5wl2e4H4Xg",
+      authDomain: "my-game-log-32993.firebaseapp.com",
+      projectId: "my-game-log-32993",
+      storageBucket: "my-game-log-32993.firebasestorage.app",
+      messagingSenderId: "375003125492",
+      appId: "1:375003125492:web:843a3a736e2679215b70a1",
+      measurementId: "G-03XFK5RZXX"
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const db = getFirestore(firebaseApp);
+    const auth = getAuth(firebaseApp);
+    const provider = new GoogleAuthProvider();
+    const ADMIN_EMAIL = "omswarup.sailadu@gmail.com";
+    let isAdmin = false;
+    const libraryDocRef = doc(db, "game_logs", "personal_library");
+
+    // Register Service Worker for PWA installability
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'my_game_log_v2';
+      const QUEUE_STORAGE_KEY = 'my_game_log_queue_v1';
+
+      const GRADIENT_PALETTES = [
+        'from-emerald-600/90 via-teal-900 to-slate-950',
+        'from-violet-600/90 via-indigo-950 to-slate-950',
+        'from-rose-600/90 via-pink-950 to-slate-950',
+        'from-amber-600/90 via-orange-950 to-slate-950',
+        'from-sky-600/90 via-blue-950 to-slate-950',
+        'from-fuchsia-600/90 via-purple-950 to-slate-950',
+        'from-cyan-600/90 via-slate-900 to-slate-950',
+        'from-lime-600/90 via-emerald-950 to-slate-950',
+      ];
+
+      // Exact 67 completed games in chronological order (#1 to #67)
+      const RAW_INITIAL_LIST = [
+        // 2024 (12 Games)
+        { title: 'Arkham Origins', year: 2024 },
+        { title: 'Arkham Asylum', year: 2024 },
+        { title: 'Arkham City', year: 2024 },
+        { title: 'Arkham Knight', year: 2024 },
+        { title: 'Spec Ops: The Line', year: 2024 },
+        { title: 'Grand Theft Auto San Andreas DE', year: 2024 },
+        { title: "Assassin's Creed III Remastered", year: 2024 },
+        { title: 'Red Dead Redemption II', year: 2024 },
+        { title: 'Forza Horizon 5', year: 2024 },
+        { title: 'Little Kitty Big City', year: 2024 },
+        { title: 'Red Dead Redemption', year: 2024 },
+        { title: 'Grand Theft Auto IV', year: 2024 },
+
+        // 2025 (26 Games)
+        { title: 'Silent Hill 2 Remake', year: 2025 },
+        { title: "Assassin's Creed I", year: 2025 },
+        { title: 'Spider-Man 1 Remastered', year: 2025 },
+        { title: 'Ghost of Tsushima', year: 2025 },
+        { title: 'Spider-Man 2 Remastered', year: 2025 },
+        { title: 'Cyberpunk 2077', year: 2025 },
+        { title: 'The Last of Us 1 Remake', year: 2025 },
+        { title: 'The Last of Us 2 Remastered', year: 2025 },
+        { title: 'God of War', year: 2025 },
+        { title: 'God of War Ragnarok', year: 2025 },
+        { title: 'Grand Theft Auto V', year: 2025 },
+        { title: 'Mafia Definitive Edition', year: 2025 },
+        { title: 'Mafia II Definitive Edition', year: 2025 },
+        { title: 'Mafia III Definitive Edition', year: 2025 },
+        { title: 'Sekiro', year: 2025 },
+        { title: 'Watch Dogs Legion', year: 2025 },
+        { title: 'Watch Dogs', year: 2025 },
+        { title: 'Watch Dogs 2', year: 2025 },
+        { title: 'Silent Hill f', year: 2025 },
+        { title: 'Spider-Man Miles Morales', year: 2025 },
+        { title: 'Detroit: Become Human', year: 2025 },
+        { title: 'Grand Theft Auto 3 DE', year: 2025 },
+        { title: 'Grand Theft Auto Vice City DE', year: 2025 },
+        { title: 'Until Dawn', year: 2025 },
+        { title: 'GTA IV: The Lost and Damned (TLaD)', year: 2025 },
+        { title: 'GTA IV: The Ballad of Gay Tony (TBoGT)', year: 2025 },
+
+        // 2026 (29 Games)
+        { title: 'Sleeping Dogs', year: 2026 },
+        { title: 'Resident Evil 2 Remake', year: 2026 },
+        { title: "Uncharted: Drake's Fortune", year: 2026 },
+        { title: 'Resident Evil 3 Remake', year: 2026 },
+        { title: 'Resident Evil 4 Remake', year: 2026 },
+        { title: 'Resident Evil 7 Biohazard', year: 2026 },
+        { title: 'Resident Evil Village', year: 2026 },
+        { title: "Uncharted 4: A Thief's End", year: 2026 },
+        { title: 'Uncharted: The Lost Legacy', year: 2026 },
+        { title: 'Resident Evil Requiem', year: 2026 },
+        { title: 'L.A. Noire', year: 2026 },
+        { title: 'Mafia: The Old Country', year: 2026 },
+        { title: '007 First Light', year: 2026 },
+        { title: 'Dispatch', year: 2026 },
+        { title: 'The Wolf Among Us', year: 2026 },
+        { title: 'Quantum Break', year: 2026 },
+        { title: 'Control', year: 2026 },
+        { title: 'Alan Wake Remastered', year: 2026 },
+        { title: 'Alan Wake 2', year: 2026 },
+        { title: 'Stray', year: 2026 },
+        { title: 'Clair Obscur: Expedition 33', year: 2026 },
+        { title: 'Days Gone', year: 2026 },
+        { title: "Assassin's Creed Black Flag Resynced", year: 2026 },
+        { title: 'Max Payne 3', year: 2026 },
+        { title: 'Tomb Raider Definitive Edition', year: 2026 },
+        { title: 'Rise of The Tomb Raider', year: 2026 },
+        { title: 'Shadow of The Tomb Raider', year: 2026 },
+        { title: 'Euro Truck Simulator 2', year: 2026 },
+        { title: 'The Witcher 3: Wild Hunt', year: 2026 },
+      ];
+
+      function buildDefaultGames() {
+        return RAW_INITIAL_LIST.map((item, idx) => ({
+          id: `g-${String(idx + 1).padStart(3, '0')}`,
+          rank: idx + 1,
+          title: item.title,
+          year: item.year,
+          date: '',
+          platform: 'PC',
+          favorite: false,
+          coverUrl: '',
+          notes: '',
+        }));
+      }
+
+      let games = [];
+      let nowPlaying = null;
+      let upNext = [null, null, null, null, null];
+      let viewMode = 'grid';
+      let activeFranchise = 'ALL';
+      let confirmCallback = null;
+      let lastLocalWriteAt = 0;
+
+      const el = {
+        syncDot: document.getElementById('syncDot'),
+        syncText: document.getElementById('syncText'),
+        statTotalGames: document.getElementById('statTotalGames'),
+        statRangeLabel: document.getElementById('statRangeLabel'),
+        statFavCount: document.getElementById('statFavCount'),
+        yearBreakdown: document.getElementById('yearBreakdownContainer'),
+        searchInput: document.getElementById('searchInput'),
+        btnViewGrid: document.getElementById('btnViewGrid'),
+        btnViewList: document.getElementById('btnViewList'),
+        filterYear: document.getElementById('filterYear'),
+        filterStatus: document.getElementById('filterStatus'),
+        sortSelect: document.getElementById('sortSelect'),
+        resultsSummary: document.getElementById('resultsSummary'),
+        btnResetFilters: document.getElementById('btnResetFilters'),
+        gamesContainer: document.getElementById('gamesContainer'),
+        btnAddGame: document.getElementById('btnAddGame'),
+        gameModal: document.getElementById('gameModal'),
+        modalTitle: document.getElementById('modalTitle'),
+        gameForm: document.getElementById('gameForm'),
+        btnCloseModal: document.getElementById('btnCloseModal'),
+        btnCancelModal: document.getElementById('btnCancelModal'),
+        btnDeleteFromModal: document.getElementById('btnDeleteFromModal'),
+        fieldId: document.getElementById('fieldId'),
+        fieldTitle: document.getElementById('fieldTitle'),
+        fieldYear: document.getElementById('fieldYear'),
+        fieldPlatform: document.getElementById('fieldPlatform'),
+        fieldDate: document.getElementById('fieldDate'),
+        btnToggleModalFav: document.getElementById('btnToggleModalFav'),
+        modalFavIcon: document.getElementById('modalFavIcon'),
+        modalFavText: document.getElementById('modalFavText'),
+        fieldFavorite: document.getElementById('fieldFavorite'),
+        fieldCoverUrl: document.getElementById('fieldCoverUrl'),
+        confirmModal: document.getElementById('confirmModal'),
+        confirmTitle: document.getElementById('confirmTitle'),
+        confirmMessage: document.getElementById('confirmMessage'),
+        btnConfirmCancel: document.getElementById('btnConfirmCancel'),
+        btnConfirmAction: document.getElementById('btnConfirmAction'),
+        importFileInput: document.getElementById('importFileInput'),
+        btnImportJson: document.getElementById('btnImportJson'),
+        btnExportJson: document.getElementById('btnExportJson'),
+        btnExportCsv: document.getElementById('btnExportCsv'),
+        btnBackupMenu: document.getElementById('btnBackupMenu'),
+        backupMenuDropdown: document.getElementById('backupMenuDropdown'),
+        nowPlayingSlot: document.getElementById('nowPlayingSlot'),
+        upNextGrid: document.getElementById('upNextGrid'),
+        btnClearNowPlaying: document.getElementById('btnClearNowPlaying'),
+        btnToggleUpNext: document.getElementById('btnToggleUpNext'),
+        upNextPanel: document.getElementById('upNextPanel'),
+        upNextChevron: document.getElementById('upNextChevron'),
+        upNextCountBadge: document.getElementById('upNextCountBadge'),
+        queueModal: document.getElementById('queueModal'),
+        queueModalTitle: document.getElementById('queueModalTitle'),
+        queueForm: document.getElementById('queueForm'),
+        btnCloseQueueModal: document.getElementById('btnCloseQueueModal'),
+        btnCancelQueueModal: document.getElementById('btnCancelQueueModal'),
+        queueSlotType: document.getElementById('queueSlotType'),
+        queueSlotIndex: document.getElementById('queueSlotIndex'),
+        queueFieldTitle: document.getElementById('queueFieldTitle'),
+        queueFieldPlatform: document.getElementById('queueFieldPlatform'),
+        queueFieldCoverUrl: document.getElementById('queueFieldCoverUrl'),
+        btnQueueRemove: document.getElementById('btnQueueRemove'),
+        btnQueuePromote: document.getElementById('btnQueuePromote'),
+        btnQueueComplete: document.getElementById('btnQueueComplete'),
+        franchiseChips: document.getElementById('franchiseChips'),
+        gameCoverPreviewImg: document.getElementById('gameCoverPreviewImg'),
+        gameCoverPreviewEmpty: document.getElementById('gameCoverPreviewEmpty'),
+        gameCoverHint: document.getElementById('gameCoverHint'),
+        queueStartedDateWrap: document.getElementById('queueStartedDateWrap'),
+        queueFieldStarted: document.getElementById('queueFieldStarted'),
+        queueCoverPreviewImg: document.getElementById('queueCoverPreviewImg'),
+        queueCoverPreviewEmpty: document.getElementById('queueCoverPreviewEmpty'),
+        queueCoverHint: document.getElementById('queueCoverHint'),
+        btnScrollTop: document.getElementById('btnScrollTop'),
+        toastContainer: document.getElementById('toastContainer'),
+      };
+
+      function updateAdminUI() {
+        const logBtn = el.btnAddGame;
+        const clearBtn = el.btnClearNowPlaying;
+        const authText = document.getElementById('btnAdminAuthText');
+        if (logBtn) logBtn.classList.toggle('hidden', !isAdmin);
+        if (clearBtn) clearBtn.classList.toggle('hidden', !isAdmin || !nowPlaying);
+        if (authText) authText.textContent = isAdmin ? 'Sign Out (Admin)' : 'Sign In (Admin)';
+      }
+
+      function setSyncStatus(state) {
+        if (state === 'synced') {
+          el.syncDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+          el.syncText.textContent = 'Synced';
+        } else if (state === 'syncing') {
+          el.syncDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+          el.syncText.textContent = 'Syncing...';
+        } else {
+          el.syncDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+          el.syncText.textContent = 'Offline';
+        }
+      }
+
+      async function syncToCloud() {
+        try {
+          setSyncStatus('syncing');
+          lastLocalWriteAt = Date.now();
+          await setDoc(libraryDocRef, {
+            games: games,
+            nowPlaying: nowPlaying,
+            upNext: upNext,
+            updatedAt: lastLocalWriteAt
+          });
+          setSyncStatus('synced');
+        } catch (err) {
+          console.error('Cloud sync failed:', err);
+          setSyncStatus('offline');
+          showToast('Saved locally. Cloud sync failed — check internet or Firestore rules.', 'error');
+        }
+      }
+
+      function initCloudListener() {
+        onSnapshot(
+          libraryDocRef,
+          (snapshot) => {
+            if (snapshot.exists()) {
+              const data = snapshot.data();
+              if (Array.isArray(data.games)) {
+                games = data.games.map(g => ({ ...g, platform: g.platform ?? '' }));
+              }
+              if ('nowPlaying' in data) {
+                nowPlaying = data.nowPlaying || null;
+              }
+              if (Array.isArray(data.upNext)) {
+                upNext = [0, 1, 2, 3, 4].map(i => data.upNext[i] || null);
+              }
+              saveLocalOnly();
+              renderApp();
+              setSyncStatus('synced');
+            } else {
+              // First run: upload your 67 games to Firestore
+              syncToCloud();
+            }
+          },
+          (err) => {
+            console.error('Firestore listener error:', err);
+            setSyncStatus('offline');
+          }
+        );
+      }
+
+      function generateId() {
+        return 'g-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function getTodayISO() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function getGradientForTitle(title) {
+        let hash = 0;
+        for (let i = 0; i < (title || '').length; i++) {
+          hash = (hash * 31 + title.charCodeAt(i)) | 0;
+        }
+        return GRADIENT_PALETTES[Math.abs(hash) % GRADIENT_PALETTES.length];
+      }
+
+      function getInitials(title) {
+        const words = (title || '?').replace(/[:\-]/g, ' ').trim().split(/\s+/);
+        if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+        return (words[0][0] + words[1][0]).toUpperCase();
+      }
+
+      function getFranchiseTag(title) {
+        const t = title || '';
+        if (/arkham/i.test(t)) return 'Batman Arkham';
+        if (/grand theft auto|gta iv/i.test(t)) return 'GTA';
+        if (/red dead/i.test(t)) return 'Red Dead';
+        if (/assassin's creed/i.test(t)) return "Assassin's Creed";
+        if (/resident evil/i.test(t)) return 'Resident Evil';
+        if (/silent hill/i.test(t)) return 'Silent Hill';
+        if (/spider-man/i.test(t)) return 'Spider-Man';
+        if (/the last of us/i.test(t)) return 'The Last of Us';
+        if (/god of war/i.test(t)) return 'God of War';
+        if (/mafia/i.test(t)) return 'Mafia';
+        if (/watch dogs/i.test(t)) return 'Watch Dogs';
+        if (/uncharted/i.test(t)) return 'Uncharted';
+        if (/alan wake|control|quantum break/i.test(t)) return 'Remedy';
+        if (/tomb raider/i.test(t)) return 'Tomb Raider';
+        return '';
+      }
+
+      function showToast(message, type = 'success') {
+        const toast = document.createElement('div');
+        const styles = type === 'error'
+          ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+          : 'bg-surface-850/95 border-emerald-500/50 text-emerald-100';
+        toast.className = `toast-animate pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md ${styles}`;
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 260);
+        }, 2800);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        el.confirmTitle.textContent = title;
+        el.confirmMessage.textContent = message;
+        confirmCallback = onConfirm;
+        el.confirmModal.classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        el.confirmModal.classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      function loadLocalData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              games = parsed.map(g => ({ ...g, platform: g.platform ?? '' }));
+              return;
+            }
+          }
+        } catch (err) {
+          console.error('Failed to load localStorage:', err);
+        }
+        games = buildDefaultGames();
+        saveLocalOnly();
+      }
+
+      function loadLocalQueue() {
+        try {
+          const rawQ = localStorage.getItem(QUEUE_STORAGE_KEY);
+          if (rawQ) {
+            const q = JSON.parse(rawQ);
+            nowPlaying = q.nowPlaying || null;
+            if (Array.isArray(q.upNext)) {
+              upNext = [0, 1, 2, 3, 4].map(i => q.upNext[i] || null);
+            }
+          }
+        } catch (err) {
+          console.error('Failed to load queue:', err);
+        }
+      }
+
+      function saveLocalOnly() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
+          localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify({ nowPlaying, upNext }));
+        } catch (err) {
+          showToast('Could not save to local storage.', 'error');
+        }
+      }
+
+      function saveData() {
+        saveLocalOnly();
+        syncToCloud();
+      }
+
+      function getRankedGames() {
+        return games.map((g, index) => ({
+          ...g,
+          globalRank: index + 1,
+          yearStr: String(g.year || 'Unknown'),
+        }));
+      }
+
+      function renderDashboard(ranked) {
+        const total = ranked.length;
+        const favCount = ranked.filter(g => g.favorite).length;
+
+        el.statTotalGames.textContent = total;
+        el.statFavCount.textContent = favCount;
+
+        const currentCalYear = String(new Date().getFullYear());
+        const years = [...new Set([...ranked.map(g => g.yearStr), currentCalYear])].sort();
+        el.statRangeLabel.textContent = years.length ? `${years[0]} → ${years[years.length - 1]}` : 'No entries';
+
+        const yearCounts = {};
+        years.forEach(yr => { yearCounts[yr] = 0; });
+        ranked.forEach(g => {
+          yearCounts[g.yearStr] = (yearCounts[g.yearStr] || 0) + 1;
+        });
+        const maxCount = Math.max(...Object.values(yearCounts), 1);
+        const currentYear = el.filterYear.value;
+
+        el.yearBreakdown.innerHTML = years.map(yr => {
+          const count = yearCounts[yr] || 0;
+          const pct = count === 0 ? 8 : Math.max(20, Math.round((count / maxCount) * 100));
+          const isActive = currentYear === yr;
+          return `
+            <button
+              type="button"
+              data-year-pill="${escapeHtml(yr)}"
+              class="group flex-1 min-w-[82px] flex flex-col items-stretch gap-1.5 p-2 rounded-xl border transition ${
+                isActive
+                  ? 'bg-emerald-500/15 border-emerald-400/60'
+                  : 'bg-surface-950/75 border-slate-800 hover:border-slate-600'
+              }"
+              title="Filter to ${escapeHtml(yr)}"
+            >
+              <div class="h-7 w-full flex items-end">
+                <div
+                  class="w-full rounded-md transition-all ${
+                    isActive
+                      ? 'bg-gradient-to-t from-emerald-500 to-emerald-300'
+                      : 'bg-gradient-to-t from-violet-600/85 to-emerald-400/85 group-hover:from-violet-500 group-hover:to-emerald-300'
+                  }"
+                  style="height: ${pct}%"
+                ></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] leading-none">
+                <span class="font-semibold ${isActive ? 'text-emerald-300' : 'text-slate-300'}">${escapeHtml(yr)}</span>
+                <span class="font-display font-bold text-white">${count}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        el.yearBreakdown.querySelectorAll('[data-year-pill]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const yr = btn.getAttribute('data-year-pill');
+            el.filterYear.value = el.filterYear.value === yr ? 'ALL' : yr;
+            renderApp();
+          });
+        });
+      }
+
+      function populateYearFilter(ranked) {
+        const prev = el.filterYear.value;
+        const currentCalYear = String(new Date().getFullYear());
+        const years = [...new Set([...ranked.map(g => g.yearStr), currentCalYear])].sort();
+        const counts = {};
+        years.forEach(yr => { counts[yr] = 0; });
+        ranked.forEach(g => { counts[g.yearStr] = (counts[g.yearStr] || 0) + 1; });
+        el.filterYear.innerHTML = `<option value="ALL">All Years (${ranked.length})</option>` +
+          years.map(yr => `<option value="${escapeHtml(yr)}">${escapeHtml(yr)} (${counts[yr] || 0})</option>`).join('');
+        el.filterYear.value = years.includes(prev) ? prev : 'ALL';
+      }
+
+      function getFilteredAndSorted(ranked) {
+        const q = el.searchInput.value.trim().toLowerCase();
+        const yr = el.filterYear.value;
+        const status = el.filterStatus.value;
+        const sortBy = el.sortSelect.value;
+
+        let list = ranked.filter(g => {
+          if (yr !== 'ALL' && g.yearStr !== yr) return false;
+          if (status === 'FAVORITES' && !g.favorite) return false;
+          if (activeFranchise !== 'ALL' && getFranchiseTag(g.title) !== activeFranchise) return false;
+          if (q) {
+            const hay = `${g.title} ${g.platform || ''} ${g.yearStr}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        list.sort((a, b) => {
+          if (sortBy === 'chrono-asc') return a.globalRank - b.globalRank;
+          if (sortBy === 'chrono-desc') return b.globalRank - a.globalRank;
+          if (sortBy === 'title-asc') return (a.title || '').localeCompare(b.title || '');
+          return a.globalRank - b.globalRank;
+        });
+
+        return list;
+      }
+
+      function renderCoverArt(game) {
+        const gradient = getGradientForTitle(game.title);
+        const initials = escapeHtml(getInitials(game.title));
+        const franchise = getFranchiseTag(game.title);
+        const safeTitle = escapeHtml(game.title);
+
+        if (game.coverUrl) {
+          return `
+            <div class="poster-sheen relative w-full aspect-[2/3] overflow-hidden bg-gradient-to-br ${gradient}">
+              <img
+                src="${escapeHtml(game.coverUrl)}"
+                alt="${safeTitle} cover"
+                loading="lazy"
+                class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+              />
+              <div class="hidden absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
+                <span class="font-display text-4xl font-bold text-white/20 select-none mb-2">${initials}</span>
+                <span class="font-display text-sm font-bold text-white leading-snug line-clamp-3">${safeTitle}</span>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="relative w-full aspect-[2/3] overflow-hidden bg-gradient-to-br ${gradient} flex flex-col items-center justify-center p-4 text-center">
+            <div class="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.14),transparent_60%)]"></div>
+            <span class="relative font-display text-4xl sm:text-5xl font-bold text-white/20 select-none mb-2">${initials}</span>
+            <span class="relative font-display text-xs sm:text-sm font-bold text-white/95 leading-snug line-clamp-3 drop-shadow">${safeTitle}</span>
+            ${franchise ? `<span class="relative mt-2.5 px-2 py-0.5 rounded-full bg-black/25 border border-white/10 text-[9px] uppercase tracking-widest text-white/75 font-semibold">${escapeHtml(franchise)}</span>` : ''}
+          </div>
+        `;
+      }
+
+      function renderCardHtml(game) {
+        return `
+          <article
+            class="poster-card group rounded-2xl overflow-hidden bg-surface-900 border ${game.favorite ? 'favorite-card border-amber-400/80 ring-1 ring-amber-400/40 hover:border-amber-300' : 'border-slate-800/90 hover:border-emerald-500/50 hover:shadow-xl hover:shadow-black/50'} flex flex-col cursor-pointer"
+            data-edit-id="${escapeHtml(game.id)}"
+          >
+            <div class="relative">
+              ${renderCoverArt(game)}
+
+              <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/75 backdrop-blur-sm border border-white/15 font-display text-[11px] font-bold text-emerald-300 shadow">
+                #${game.globalRank}
+              </span>
+
+              ${game.platform ? `
+                <span class="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-black/70 backdrop-blur-sm text-[10px] font-medium text-slate-200 border border-white/10">
+                  ${escapeHtml(game.platform)}
+                </span>
+              ` : ''}
+
+              ${game.favorite ? `
+                <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-display text-[10px] font-bold tracking-wider shadow-lg shadow-amber-500/30 flex items-center gap-1">
+                  <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  FAV
+                </span>
+              ` : ''}
+            </div>
+
+            <div class="p-3 flex-1 flex flex-col justify-between gap-2">
+              <div>
+                <h3 class="text-xs sm:text-sm font-semibold leading-snug line-clamp-2 transition ${game.favorite ? 'text-amber-200 group-hover:text-amber-100' : 'text-white group-hover:text-emerald-300'}">
+                  ${escapeHtml(game.title)}
+                </h3>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t ${game.favorite ? 'border-amber-500/25' : 'border-slate-800/80'}">
+                <span>${escapeHtml(game.yearStr)}</span>
+                <span class="text-slate-600 text-[10px]">Edit</span>
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      function renderGridView(list) {
+        const showYearDividers =
+          el.filterYear.value === 'ALL' &&
+          (el.sortSelect.value === 'chrono-asc' || el.sortSelect.value === 'chrono-desc') &&
+          !el.searchInput.value.trim() &&
+          activeFranchise === 'ALL' &&
+          el.filterStatus.value === 'ALL';
+
+        if (!showYearDividers) {
+          return `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">${list.map(renderCardHtml).join('')}</div>`;
+        }
+
+        const groups = [];
+        list.forEach(game => {
+          const last = groups[groups.length - 1];
+          if (!last || last.year !== game.yearStr) {
+            groups.push({ year: game.yearStr, items: [game] });
+          } else {
+            last.items.push(game);
+          }
+        });
+
+        return `<div class="space-y-7">${groups.map(group => `
+          <div class="space-y-3">
+            <div class="flex items-center gap-3">
+              <span class="font-display text-sm sm:text-base font-bold text-white tracking-wide">${escapeHtml(group.year)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-surface-900 border border-slate-800 text-[11px] font-medium text-emerald-300">${group.items.length} ${group.items.length === 1 ? 'Game' : 'Games'}</span>
+              <div class="flex-1 h-px bg-gradient-to-r from-slate-700/80 to-transparent"></div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+              ${group.items.map(renderCardHtml).join('')}
+            </div>
+          </div>
+        `).join('')}</div>`;
+      }
+
+      function renderFranchiseChips(ranked) {
+        const counts = {};
+        ranked.forEach(g => {
+          const tag = getFranchiseTag(g.title);
+          if (tag) counts[tag] = (counts[tag] || 0) + 1;
+        });
+        const sortedTags = Object.entries(counts)
+          .filter(([, count]) => count >= 2)
+          .sort((a, b) => b[1] - a[1]);
+
+        if (!sortedTags.length) {
+          el.franchiseChips.innerHTML = '';
+          return;
+        }
+
+        el.franchiseChips.innerHTML = [
+          `<button type="button" data-franchise-chip="ALL" class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${activeFranchise === 'ALL' ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200' : 'bg-surface-900/80 border-slate-800 text-slate-400 hover:text-white hover:border-slate-600'}">All Series</button>`,
+          ...sortedTags.map(([tag, count]) => `
+            <button type="button" data-franchise-chip="${escapeHtml(tag)}" class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${activeFranchise === tag ? 'bg-violet-500/20 border-violet-400/60 text-violet-200' : 'bg-surface-900/80 border-slate-800 text-slate-400 hover:text-white hover:border-slate-600'}">
+              ${escapeHtml(tag)} <span class="text-slate-500 ml-0.5">${count}</span>
+            </button>
+          `)
+        ].join('');
+
+        el.franchiseChips.querySelectorAll('[data-franchise-chip]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-franchise-chip');
+            activeFranchise = activeFranchise === val ? 'ALL' : val;
+            renderApp();
+          });
+        });
+      }
+
+      function renderListView(list) {
+        return `
+          <div class="rounded-2xl overflow-hidden bg-surface-900 border border-slate-800/90 overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[540px]">
+              <thead>
+                <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 bg-surface-950/60">
+                  <th class="py-3 px-4 w-16">#</th>
+                  <th class="py-3 px-4">Game</th>
+                  <th class="py-3 px-4 w-24">Year</th>
+                  <th class="py-3 px-4 w-32">Platform</th>
+                  <th class="py-3 px-4 w-20 text-right">Edit</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+                ${list.map(game => `
+                  <tr
+                    class="transition cursor-pointer group ${game.favorite ? 'bg-amber-500/5 hover:bg-amber-500/10 border-l-2 border-l-amber-400' : 'hover:bg-surface-850/80'}"
+                    data-edit-id="${escapeHtml(game.id)}"
+                  >
+                    <td class="py-3 px-4 font-display font-bold ${game.favorite ? 'text-amber-400' : 'text-emerald-400'} text-sm">#${game.globalRank}</td>
+                    <td class="py-3 px-4">
+                      <div class="flex items-center gap-3">
+                        <div class="w-8 h-11 rounded-md overflow-hidden shrink-0 bg-gradient-to-br ${getGradientForTitle(game.title)} flex items-center justify-center border ${game.favorite ? 'border-amber-400/70 ring-1 ring-amber-400/30' : 'border-white/10'}">
+                          ${game.coverUrl
+                            ? `<img src="${escapeHtml(game.coverUrl)}" alt="" class="w-full h-full object-cover" onerror="this.style.display='none'" />`
+                            : `<span class="font-display text-[10px] font-bold text-white/60">${escapeHtml(getInitials(game.title))}</span>`
+                          }
+                        </div>
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-semibold text-sm truncate transition ${game.favorite ? 'text-amber-200 group-hover:text-amber-100' : 'text-white group-hover:text-emerald-300'}">${escapeHtml(game.title)}</span>
+                            ${game.favorite ? `
+                              <span class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-display text-[9px] font-bold tracking-wider shadow-sm shadow-amber-500/30">
+                                <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                FAV
+                              </span>
+                            ` : ''}
+                          </div>
+                          <div class="text-xs text-slate-400 truncate max-w-md">${escapeHtml(game.date || 'Click to edit')}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-4 text-xs text-slate-300 font-medium">${escapeHtml(game.yearStr)}</td>
+                    <td class="py-3 px-4">
+                      ${game.platform
+                        ? `<span class="px-2 py-0.5 rounded-md bg-surface-950 border border-slate-700/70 text-[11px] text-slate-300 whitespace-nowrap">${escapeHtml(game.platform)}</span>`
+                        : `<span class="text-xs text-slate-600">—</span>`
+                      }
+                    </td>
+                    <td class="py-3 px-4 text-right">
+                      <span class="text-xs font-medium text-slate-500 group-hover:text-emerald-400 transition">Edit</span>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      function renderQueueCardInner(item, isNowPlaying, slotIdx) {
+        if (!item) {
+          return `
+            <div class="h-full min-h-[140px] rounded-xl border border-dashed ${isNowPlaying ? 'border-emerald-500/40 bg-emerald-500/5 hover:border-emerald-400/70' : 'border-slate-700/80 bg-surface-950/60 hover:border-violet-400/60'} flex flex-col items-center justify-center p-3 text-center transition cursor-pointer group">
+              <div class="w-8 h-8 rounded-full ${isNowPlaying ? 'bg-emerald-500/15 text-emerald-400' : 'bg-surface-850 text-slate-400 group-hover:text-violet-300'} flex items-center justify-center mb-1.5 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </div>
+              <span class="text-[11px] font-medium ${isNowPlaying ? 'text-emerald-300' : 'text-slate-400 group-hover:text-slate-200'}">${isNowPlaying ? 'Set Currently Playing' : `Up Next #${slotIdx + 1}`}</span>
+            </div>
+          `;
+        }
+
+        const gradient = getGradientForTitle(item.title);
+        const initials = escapeHtml(getInitials(item.title));
+        const safeTitle = escapeHtml(item.title);
+
+        if (isNowPlaying) {
+          return `
+            <div class="h-full rounded-xl overflow-hidden bg-surface-950 border border-emerald-500/50 shadow-lg shadow-emerald-500/10 hover:border-emerald-400 flex flex-row sm:flex-row lg:flex-row items-stretch cursor-pointer group transition">
+              <div class="w-24 sm:w-28 shrink-0 relative bg-gradient-to-br ${gradient} aspect-[2/3]">
+                ${item.coverUrl
+                  ? `<img src="${escapeHtml(item.coverUrl)}" alt="${safeTitle}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
+                     <div class="hidden absolute inset-0 flex items-center justify-center"><span class="font-display text-2xl font-bold text-white/30">${initials}</span></div>`
+                  : `<div class="w-full h-full flex items-center justify-center"><span class="font-display text-2xl font-bold text-white/30">${initials}</span></div>`
+                }
+              </div>
+              <div class="p-3 flex-1 flex flex-col justify-between min-w-0">
+                <div>
+                  <span class="inline-block px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-semibold uppercase tracking-wider text-emerald-300 mb-1.5">Now Playing</span>
+                  <h3 class="text-sm font-bold text-white leading-snug line-clamp-2 group-hover:text-emerald-300 transition">${safeTitle}</h3>
+                  ${item.platform ? `<p class="text-[11px] text-slate-400 mt-1">${escapeHtml(item.platform)}</p>` : ''}
+                  ${item.startedDate ? `<p class="text-[10px] text-emerald-400/85 mt-1">Started ${escapeHtml(item.startedDate)}</p>` : ''}
+                </div>
+                <div class="text-[10px] text-slate-500 pt-2">Click to edit or mark done</div>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="h-full rounded-xl overflow-hidden bg-surface-950 border border-slate-800 hover:border-violet-400/60 flex flex-col cursor-pointer group transition">
+            <div class="relative w-full aspect-[2/3] bg-gradient-to-br ${gradient} overflow-hidden">
+              ${item.coverUrl
+                ? `<img src="${escapeHtml(item.coverUrl)}" alt="${safeTitle}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
+                   <div class="hidden absolute inset-0 flex flex-col items-center justify-center p-2 text-center"><span class="font-display text-2xl font-bold text-white/25">${initials}</span></div>`
+                : `<div class="w-full h-full flex flex-col items-center justify-center p-2 text-center"><span class="font-display text-2xl font-bold text-white/25">${initials}</span></div>`
+              }
+              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 border border-white/10 font-display text-[10px] font-bold text-violet-300">
+                ${slotIdx + 1}
+              </span>
+            </div>
+            <div class="p-2 flex-1 flex flex-col justify-between">
+              <h4 class="text-[11px] font-semibold text-slate-200 line-clamp-2 leading-snug group-hover:text-violet-300 transition">${safeTitle}</h4>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderQueueSection() {
+        const filledCount = upNext.filter(Boolean).length;
+        if (el.upNextCountBadge) el.upNextCountBadge.textContent = `${filledCount}/5`;
+        el.btnClearNowPlaying.classList.toggle('hidden', !isAdmin || !nowPlaying);
+        el.nowPlayingSlot.innerHTML = renderQueueCardInner(nowPlaying, true, 0);
+        el.nowPlayingSlot.onclick = () => openQueueModal('now', 0);
+
+        el.upNextGrid.innerHTML = upNext.map((item, idx) => `
+          <div data-upnext-idx="${idx}" class="h-full">${renderQueueCardInner(item, false, idx)}</div>
+        `).join('');
+
+        el.upNextGrid.querySelectorAll('[data-upnext-idx]').forEach(node => {
+          node.addEventListener('click', () => {
+            openQueueModal('next', Number(node.getAttribute('data-upnext-idx')));
+          });
+        });
+      }
+
+      function openQueueModal(type, idx) {
+        if (!isAdmin) {
+          showToast('Read-Only mode — sign in as Admin to edit.', 'error');
+          return;
+        }
+        el.queueForm.reset();
+        el.queueSlotType.value = type;
+        el.queueSlotIndex.value = String(idx);
+        const item = type === 'now' ? nowPlaying : upNext[idx];
+
+        if (type === 'now') {
+          el.queueModalTitle.textContent = item ? 'Edit Currently Playing' : 'Set Currently Playing';
+          el.btnQueuePromote.classList.add('hidden');
+        } else {
+          el.queueModalTitle.textContent = item ? `Edit Up Next #${idx + 1}` : `Add Up Next #${idx + 1}`;
+          el.btnQueuePromote.classList.toggle('hidden', !item);
+        }
+
+        el.btnQueueRemove.classList.toggle('hidden', !item);
+        el.btnQueueComplete.classList.toggle('hidden', !item);
+
+        el.queueFieldTitle.value = item?.title || '';
+        el.queueFieldPlatform.value = item?.platform || 'PC';
+        el.queueFieldCoverUrl.value = item?.coverUrl || '';
+        el.queueStartedDateWrap.classList.toggle('hidden', type !== 'now');
+        el.queueFieldStarted.value = item?.startedDate || (type === 'now' ? getTodayISO() : '');
+        updateCoverPreview(el.queueFieldCoverUrl.value.trim(), el.queueCoverPreviewImg, el.queueCoverPreviewEmpty, el.queueCoverHint);
+
+        el.queueModal.classList.remove('hidden');
+        setTimeout(() => el.queueFieldTitle.focus(), 50);
+      }
+
+      function closeQueueModal() {
+        el.queueModal.classList.add('hidden');
+      }
+
+      function renderApp() {
+        renderQueueSection();
+        const ranked = getRankedGames();
+        populateYearFilter(ranked);
+        renderDashboard(ranked);
+        renderFranchiseChips(ranked);
+
+        const filtered = getFilteredAndSorted(ranked);
+        const hasFilters = el.searchInput.value.trim() !== '' ||
+          el.filterYear.value !== 'ALL' ||
+          el.filterStatus.value !== 'ALL' ||
+          activeFranchise !== 'ALL';
+
+        el.btnResetFilters.classList.toggle('hidden', !hasFilters);
+
+        const yearLabel = el.filterYear.value === 'ALL' ? '' : ` in ${el.filterYear.value}`;
+        el.resultsSummary.textContent = `Showing ${filtered.length} of ${ranked.length} games${yearLabel}`;
+
+        if (filtered.length === 0) {
+          el.gamesContainer.innerHTML = `
+            <div class="rounded-2xl border border-slate-800 bg-surface-900/50 p-10 text-center">
+              <h3 class="font-display text-base font-bold text-white">No games match your filters</h3>
+              <p class="text-xs text-slate-400 mt-1">Try adjusting your search query, year, or favorites filter.</p>
+            </div>
+          `;
+          return;
+        }
+
+        el.gamesContainer.innerHTML = viewMode === 'grid' ? renderGridView(filtered) : renderListView(filtered);
+
+        el.gamesContainer.querySelectorAll('[data-edit-id]').forEach(node => {
+          node.addEventListener('click', () => {
+            const id = node.getAttribute('data-edit-id');
+            const target = games.find(g => g.id === id);
+            if (target) openGameModal(target);
+          });
+        });
+      }
+
+      function updateModalFavUI(isFav) {
+        el.fieldFavorite.value = String(isFav);
+        el.modalFavIcon.setAttribute('fill', isFav ? 'currentColor' : 'none');
+        el.modalFavText.textContent = isFav ? 'Favorited' : 'Add to Favorites';
+        el.btnToggleModalFav.className = isFav
+          ? 'px-3.5 py-2 rounded-xl border border-rose-500/60 bg-rose-500/15 text-rose-400 transition flex items-center gap-2 text-xs font-semibold'
+          : 'px-3.5 py-2 rounded-xl border border-slate-700 bg-surface-900 text-slate-300 hover:border-rose-500/50 transition flex items-center gap-2 text-xs font-semibold';
+      }
+
+      function openGameModal(game = null) {
+        if (!isAdmin) {
+          showToast('Read-Only mode — sign in as Admin to edit.', 'error');
+          return;
+        }
+        el.gameForm.reset();
+        if (game) {
+          el.modalTitle.textContent = `Edit Game #${games.findIndex(x => x.id === game.id) + 1}`;
+          el.fieldId.value = game.id;
+          el.fieldTitle.value = game.title || '';
+          el.fieldYear.value = game.year || new Date().getFullYear();
+          el.fieldPlatform.value = game.platform || '';
+          el.fieldDate.value = game.date || '';
+          el.fieldCoverUrl.value = game.coverUrl || '';
+          updateModalFavUI(Boolean(game.favorite));
+          el.btnDeleteFromModal.classList.remove('hidden');
+        } else {
+          el.modalTitle.textContent = 'Log a Completed Game';
+          el.fieldId.value = '';
+          el.fieldYear.value = new Date().getFullYear();
+          el.fieldPlatform.value = 'PC';
+          el.fieldDate.value = getTodayISO();
+          updateModalFavUI(false);
+          el.btnDeleteFromModal.classList.add('hidden');
+        }
+        updateCoverPreview(el.fieldCoverUrl.value.trim(), el.gameCoverPreviewImg, el.gameCoverPreviewEmpty, el.gameCoverHint);
+        el.gameModal.classList.remove('hidden');
+        setTimeout(() => el.fieldTitle.focus(), 50);
+      }
+
+      function closeGameModal() {
+        el.gameModal.classList.add('hidden');
+      }
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportJSON() {
+        const ranked = getRankedGames();
+        downloadFile(
+          `my-game-log-backup-${getTodayISO()}.json`,
+          JSON.stringify(ranked, null, 2),
+          'application/json'
+        );
+        showToast(`Exported ${ranked.length} games as JSON.`);
+      }
+
+      function exportCSV() {
+        const ranked = getRankedGames();
+        const headers = ['Rank', 'Title', 'Year', 'Date', 'Platform', 'Favorite', 'Cover URL'];
+        const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = ranked.map(g => [
+          g.globalRank,
+          g.title,
+          g.year,
+          g.date || '',
+          g.platform || '',
+          g.favorite ? 'Yes' : 'No',
+          g.coverUrl || ''
+        ].map(csvEscape).join(','));
+
+        downloadFile(
+          `my-game-log-${getTodayISO()}.csv`,
+          [headers.join(','), ...rows].join('\n'),
+          'text/csv;charset=utf-8;'
+        );
+        showToast(`Exported ${ranked.length} games as CSV.`);
+      }
+
+      function handleImportFile(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result));
+            if (!Array.isArray(data)) throw new Error('JSON must be an array of game objects.');
+            const sanitized = data
+              .filter(item => item && typeof item.title === 'string' && item.title.trim())
+              .map(item => ({
+                id: item.id || generateId(),
+                title: item.title.trim(),
+                year: Number(item.year) || (item.date ? Number(String(item.date).slice(0, 4)) : new Date().getFullYear()),
+                date: item.date || '',
+                platform: item.platform || '',
+                favorite: Boolean(item.favorite),
+                coverUrl: item.coverUrl || '',
+                notes: item.notes || ''
+              }));
+
+            if (sanitized.length === 0) throw new Error('No valid game entries found.');
+
+            openConfirm(
+              'Import Backup',
+              `Found ${sanitized.length} game${sanitized.length === 1 ? '' : 's'}. This will replace your current list on all synced devices. Continue?`,
+              () => {
+                games = sanitized;
+                saveData();
+                renderApp();
+                showToast(`Imported ${sanitized.length} games!`);
+              }
+            );
+          } catch (err) {
+            showToast(`Import failed: ${err.message}`, 'error');
+          } finally {
+            el.importFileInput.value = '';
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // Events
+      el.btnAddGame.addEventListener('click', () => openGameModal());
+      el.btnCloseModal.addEventListener('click', closeGameModal);
+      el.btnCancelModal.addEventListener('click', closeGameModal);
+      el.gameModal.addEventListener('click', (e) => {
+        if (e.target === el.gameModal) closeGameModal();
+      });
+
+      el.btnToggleModalFav.addEventListener('click', () => {
+        updateModalFavUI(el.fieldFavorite.value !== 'true');
+      });
+
+      el.gameForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = el.fieldTitle.value.trim();
+        if (!title) return;
+
+        const entry = {
+          id: el.fieldId.value || generateId(),
+          title,
+          year: Number(el.fieldYear.value) || new Date().getFullYear(),
+          platform: el.fieldPlatform.value || '',
+          date: el.fieldDate.value || '',
+          favorite: el.fieldFavorite.value === 'true',
+          coverUrl: el.fieldCoverUrl.value.trim(),
+          notes: ''
+        };
+
+        const idx = games.findIndex(g => g.id === entry.id);
+        if (idx >= 0) {
+          games[idx] = entry;
+          showToast(`Updated "${entry.title}".`);
+        } else {
+          games.push(entry);
+          showToast(`Logged "${entry.title}" as #${games.length}!`);
+        }
+
+        saveData();
+        closeGameModal();
+        renderApp();
+      });
+
+      el.btnDeleteFromModal.addEventListener('click', () => {
+        const id = el.fieldId.value;
+        const target = games.find(g => g.id === id);
+        if (!target) return;
+        openConfirm(
+          'Delete Game',
+          `Remove "${target.title}" from your game log? All # ranks will adjust automatically.`,
+          () => {
+            games = games.filter(g => g.id !== id);
+            saveData();
+            closeGameModal();
+            renderApp();
+            showToast(`Deleted "${target.title}".`);
+          }
+        );
+      });
+
+      el.btnConfirmCancel.addEventListener('click', closeConfirm);
+      el.btnConfirmAction.addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') confirmCallback();
+        closeConfirm();
+      });
+      el.confirmModal.addEventListener('click', (e) => {
+        if (e.target === el.confirmModal) closeConfirm();
+      });
+
+      el.searchInput.addEventListener('input', renderApp);
+      el.filterYear.addEventListener('change', renderApp);
+      el.filterStatus.addEventListener('change', renderApp);
+      el.sortSelect.addEventListener('change', renderApp);
+
+      el.btnResetFilters.addEventListener('click', () => {
+        el.searchInput.value = '';
+        el.filterYear.value = 'ALL';
+        el.filterStatus.value = 'ALL';
+        activeFranchise = 'ALL';
+        renderApp();
+      });
+
+      el.btnViewGrid.addEventListener('click', () => {
+        viewMode = 'grid';
+        el.btnViewGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-surface-800 text-white';
+        el.btnViewList.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 text-slate-400 hover:text-white';
+        renderApp();
+      });
+
+      el.btnViewList.addEventListener('click', () => {
+        viewMode = 'list';
+        el.btnViewList.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-surface-800 text-white';
+        el.btnViewGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 text-slate-400 hover:text-white';
+        renderApp();
+      });
+
+      el.btnExportJson.addEventListener('click', () => { el.backupMenuDropdown.classList.add('hidden'); exportJSON(); });
+      el.btnExportCsv.addEventListener('click', () => { el.backupMenuDropdown.classList.add('hidden'); exportCSV(); });
+      el.btnImportJson.addEventListener('click', () => { el.backupMenuDropdown.classList.add('hidden'); el.importFileInput.click(); });
+      el.importFileInput.addEventListener('change', handleImportFile);
+
+      el.btnBackupMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        el.backupMenuDropdown.classList.toggle('hidden');
+      });
+      document.addEventListener('click', () => el.backupMenuDropdown.classList.add('hidden'));
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          el.backupMenuDropdown.classList.add('hidden');
+          if (!el.confirmModal.classList.contains('hidden')) closeConfirm();
+          else if (!el.gameModal.classList.contains('hidden')) closeGameModal();
+        }
+      });
+
+      el.btnToggleUpNext.addEventListener('click', () => {
+        const isHidden = el.upNextPanel.classList.toggle('hidden');
+        el.btnToggleUpNext.setAttribute('aria-expanded', String(!isHidden));
+        el.upNextChevron.classList.toggle('rotate-180', !isHidden);
+      });
+
+      el.btnClearNowPlaying.addEventListener('click', () => {
+        nowPlaying = null;
+        saveData();
+        renderQueueSection();
+        showToast('Cleared Currently Playing.');
+      });
+
+      el.btnCloseQueueModal.addEventListener('click', closeQueueModal);
+      el.btnCancelQueueModal.addEventListener('click', closeQueueModal);
+      el.queueModal.addEventListener('click', (e) => {
+        if (e.target === el.queueModal) closeQueueModal();
+      });
+
+      el.queueForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = el.queueFieldTitle.value.trim();
+        if (!title) return;
+        const type = el.queueSlotType.value;
+        const idx = Number(el.queueSlotIndex.value);
+        const item = {
+          title,
+          platform: el.queueFieldPlatform.value || 'PC',
+          coverUrl: el.queueFieldCoverUrl.value.trim(),
+          startedDate: type === 'now' ? (el.queueFieldStarted.value || '') : ''
+        };
+
+        if (type === 'now') {
+          nowPlaying = item;
+          showToast(`Now playing: "${title}"`);
+        } else {
+          upNext[idx] = item;
+          showToast(`Saved "${title}" to Up Next #${idx + 1}.`);
+        }
+
+        saveData();
+        closeQueueModal();
+        renderQueueSection();
+      });
+
+      el.btnQueueRemove.addEventListener('click', () => {
+        const type = el.queueSlotType.value;
+        const idx = Number(el.queueSlotIndex.value);
+        if (type === 'now') nowPlaying = null;
+        else upNext[idx] = null;
+        saveData();
+        closeQueueModal();
+        renderQueueSection();
+        showToast('Removed from queue.');
+      });
+
+      el.btnQueuePromote.addEventListener('click', () => {
+        const idx = Number(el.queueSlotIndex.value);
+        const picked = upNext[idx];
+        if (!picked) return;
+        const previousNow = nowPlaying;
+        nowPlaying = picked;
+        upNext[idx] = previousNow || null;
+        saveData();
+        closeQueueModal();
+        renderQueueSection();
+        showToast(`Moved "${picked.title}" to Currently Playing!`);
+      });
+
+      el.btnQueueComplete.addEventListener('click', () => {
+        const type = el.queueSlotType.value;
+        const idx = Number(el.queueSlotIndex.value);
+        const item = type === 'now' ? nowPlaying : upNext[idx];
+        if (!item) return;
+
+        games.push({
+          id: generateId(),
+          title: item.title,
+          year: new Date().getFullYear(),
+          platform: item.platform || 'PC',
+          date: getTodayISO(),
+          favorite: false,
+          coverUrl: item.coverUrl || '',
+          notes: ''
+        });
+
+        if (type === 'now') nowPlaying = null;
+        else upNext[idx] = null;
+
+        saveData();
+        closeQueueModal();
+        renderApp();
+        showToast(`Logged "${item.title}" as completed (#${games.length})!`);
+      });
+
+      function updateCoverPreview(url, imgEl, emptyEl, hintEl) {
+        if (!url) {
+          imgEl.classList.add('hidden');
+          imgEl.src = '';
+          emptyEl.classList.remove('hidden');
+          hintEl.textContent = 'Paste a direct image link to preview it live.';
+          hintEl.className = 'text-[10px] text-slate-500 mt-1';
+          return;
+        }
+        imgEl.onload = () => {
+          imgEl.classList.remove('hidden');
+          emptyEl.classList.add('hidden');
+          hintEl.textContent = 'Cover loaded!';
+          hintEl.className = 'text-[10px] text-emerald-400 mt-1';
+        };
+        imgEl.onerror = () => {
+          imgEl.classList.add('hidden');
+          emptyEl.classList.remove('hidden');
+          hintEl.textContent = 'Could not load image from this URL.';
+          hintEl.className = 'text-[10px] text-rose-400 mt-1';
+        };
+        imgEl.src = url;
+      }
+
+      el.fieldCoverUrl.addEventListener('input', () => {
+        updateCoverPreview(el.fieldCoverUrl.value.trim(), el.gameCoverPreviewImg, el.gameCoverPreviewEmpty, el.gameCoverHint);
+      });
+      el.queueFieldCoverUrl.addEventListener('input', () => {
+        updateCoverPreview(el.queueFieldCoverUrl.value.trim(), el.queueCoverPreviewImg, el.queueCoverPreviewEmpty, el.queueCoverHint);
+      });
+
+      // Scroll-to-Top pill
+      window.addEventListener('scroll', () => {
+        const show = window.scrollY > 420;
+        el.btnScrollTop.classList.toggle('opacity-0', !show);
+        el.btnScrollTop.classList.toggle('pointer-events-none', !show);
+        el.btnScrollTop.classList.toggle('translate-y-3', !show);
+      }, { passive: true });
+      el.btnScrollTop.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      onAuthStateChanged(auth, (user) => {
+        isAdmin = Boolean(user && user.email === ADMIN_EMAIL);
+        updateAdminUI();
+      });
+
+      document.getElementById('btnAdminAuth')?.addEventListener('click', async () => {
+        el.backupMenuDropdown.classList.add('hidden');
+        if (isAdmin) {
+          await signOut(auth);
+          showToast('Signed out — Read-Only mode active.');
+        } else {
+          try {
+            const res = await signInWithPopup(auth, provider);
+            if (res.user.email !== ADMIN_EMAIL) {
+              await signOut(auth);
+              showToast('Unauthorized account — Read-Only mode.', 'error');
+            } else {
+              showToast('Signed in as Admin!');
+            }
+          } catch (err) {
+            showToast('Sign-in cancelled or blocked.', 'error');
+          }
+        }
+      });
+
+      // --- New Year 2027 Fireworks Engine ---
+      const nyCanvas = document.getElementById('nyFireworksCanvas');
+      const nyCtx = nyCanvas ? nyCanvas.getContext('2d') : null;
+      const nyBanner = document.getElementById('nyBanner');
+      const nyTotalGames = document.getElementById('nyTotalGames');
+      const btnCloseNyBanner = document.getElementById('btnCloseNyBanner');
+      const btnReplayFireworks = document.getElementById('btnReplayFireworks');
+
+      let fwParticles = [];
+      let fwAnimId = null;
+      let fwStopTimeout = null;
+      let fwBurstInterval = null;
+      const FW_COLORS = ['#fbbf24', '#34d399', '#a78bfa', '#f472b6', '#38bdf8', '#fde047'];
+
+      function resizeFwCanvas() {
+        if (!nyCanvas) return;
+        nyCanvas.width = window.innerWidth;
+        nyCanvas.height = window.innerHeight;
+      }
+
+      function spawnBurst(x, y) {
+        const count = 42 + Math.floor(Math.random() * 24);
+        const color = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
+        const color2 = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+          const speed = 2.2 + Math.random() * 4.8;
+          fwParticles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            alpha: 1,
+            decay: 0.014 + Math.random() * 0.016,
+            size: 1.8 + Math.random() * 2.2,
+            color: i % 3 === 0 ? color2 : color
+          });
+        }
+      }
+
+      function tickFireworks() {
+        if (!nyCtx || !nyCanvas) return;
+        nyCtx.clearRect(0, 0, nyCanvas.width, nyCanvas.height);
+
+        for (let i = fwParticles.length - 1; i >= 0; i--) {
+          const p = fwParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.06;
+          p.vx *= 0.985;
+          p.alpha -= p.decay;
+
+          if (p.alpha <= 0) {
+            fwParticles.splice(i, 1);
+            continue;
+          }
+          nyCtx.globalAlpha = p.alpha;
+          nyCtx.fillStyle = p.color;
+          nyCtx.beginPath();
+          nyCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          nyCtx.fill();
+        }
+        nyCtx.globalAlpha = 1;
+
+        if (fwParticles.length > 0 || fwBurstInterval) {
+          fwAnimId = requestAnimationFrame(tickFireworks);
+        } else {
+          nyCanvas.classList.add('hidden');
+          fwAnimId = null;
+        }
+      }
+
+      function launchFireworksShow() {
+        if (!nyCanvas || !nyCtx) return;
+        resizeFwCanvas();
+        nyCanvas.classList.remove('hidden');
+        if (nyTotalGames) nyTotalGames.textContent = String(games.length);
+        if (nyBanner) nyBanner.classList.remove('hidden');
+
+        if (fwBurstInterval) clearInterval(fwBurstInterval);
+        if (fwStopTimeout) clearTimeout(fwStopTimeout);
+
+        const randomBurst = () => {
+          const x = window.innerWidth * (0.18 + Math.random() * 0.64);
+          const y = window.innerHeight * (0.14 + Math.random() * 0.36);
+          spawnBurst(x, y);
+        };
+
+        randomBurst();
+        setTimeout(randomBurst, 260);
+        setTimeout(randomBurst, 520);
+
+        fwBurstInterval = setInterval(randomBurst, 680);
+        fwStopTimeout = setTimeout(() => {
+          clearInterval(fwBurstInterval);
+          fwBurstInterval = null;
+        }, 4200);
+
+        if (!fwAnimId) tickFireworks();
+      }
+
+      window.addEventListener('resize', resizeFwCanvas);
+      btnCloseNyBanner?.addEventListener('click', () => {
+        nyBanner?.classList.add('hidden');
+      });
+      btnReplayFireworks?.addEventListener('click', launchFireworksShow);
+
+      // Init
+      loadLocalData();
+      loadLocalQueue();
+      renderApp();
+      initCloudListener();
+      setTimeout(launchFireworksShow, 500);
+    })();
+  </script>
+</body>
+</html>
